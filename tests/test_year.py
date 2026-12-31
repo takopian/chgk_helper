@@ -42,6 +42,36 @@ class Scores(unittest.TestCase):
         self.assertEqual(preferences(rounds, 1, 'tournaments'), ((['Кубок'], (1, 2)), (['Первенство'], (1, 2))))
         self.assertEqual(preferences([liked], 1, 'authors'), (None, None))
 
+    def test_rescues_browse_both_ways_and_jump_to_highlight(self):
+        solo = {1: True, 2: False, 3: False, 4: False, 5: False}
+        games = [game(1, results=solo), game(2, results={**solo, 6: None}),
+                 game(3, results={**solo, 6: False}), game(4, results={**solo, 2: True}),
+                 game(5, results={**solo, 1: False, 2: True}), game(6, results=solo)]
+        pages = year.build_pages(1, {1: 'Я', 2: 'Друг'}, games)
+
+        def targets(key):
+            return [target for _, target in pages[key][2]]
+
+        self.assertEqual(targets('rare'), ['rescue0', 'hit'])
+        self.assertEqual(targets('rescue0'), ['rare', 'hit'])
+        self.assertEqual(targets('hit'), ['rescue0', 'rare', 'rescue2'])
+        self.assertEqual(targets('rescue2'), ['hit', 'rare'])
+        for i, (key, day) in enumerate([('rescue0', 1), ('hit', 3), ('rescue2', 6)], 1):
+            text, markup = year.render_page(2026, pages, key)
+            self.assertIn(f'Спасение {i} из 3', text)
+            self.assertIn(f'0{day}.01.2026', text)
+            self.assertIn('<tg-spoiler>', text)
+            self.assertTrue(any(b.callback_data == 'year:2026:rare' for b in markup.inline_keyboard[0]))
+
+    def test_rescue_single_and_unrelated_highlight(self):
+        solo = game(results={i: i == 1 for i in range(1, 6)})
+        shared = game(2, results={i: i <= 2 for i in range(1, 13)})
+        for rounds, targets in [([solo], ['hit']), ([shared], ['hit']), ([solo, shared], ['rescue0', 'hit'])]:
+            pages = year.build_pages(1, {1: 'Я'}, rounds)
+            self.assertEqual([key for _, key in pages['rare'][2]], targets)
+            for key in targets:
+                self.assertEqual([target for _, target in pages[key][2]], ['rare'])
+
     def test_partners_and_awards(self):
         group = [game(results={1: True, 2: True, 3: False, 4: None}),
                  game(results={1: False, 2: False, 3: True, 4: None}, wrong={1: 'пушкин', 2: 'пушкин'})] * 6

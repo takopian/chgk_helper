@@ -44,6 +44,39 @@ def question_card(q, *, show_solution=True):
     return card
 
 
+def add_rescues(add, hits):
+    # Keep the loader's chronological order and let the highlight open inside the list.
+    best = min(hits, key=lambda q: (Fraction(q.taken, len(q.results)), -len(q.results)), default=None)
+    rescues = [q for q in hits if q.taken == 1]
+    count = len(rescues)
+    summary = f'⚰️ Кол-во спасений от гроба — <b>{count}</b>'
+    links = []
+    if best:
+        summary += (f'\n\n💎 Самое ценное взятие — {best.day:%d.%m}. '
+                    f'Справились {best.taken} из {len(best.results)} игроков.')
+
+    highlight = rescues.index(best) if best and best.taken == 1 else None
+    keys = ['hit' if i == highlight else f'rescue{i}' for i in range(count)]
+    for i, q in enumerate(rescues):
+        nav = [('К итогам', 'rare')]
+        if i:
+            nav.insert(0, ('‹ Пред.', keys[i-1]))
+        if i + 1 < count:
+            nav.append(('След. ›', keys[i+1]))
+        title = f'🏺 Спасение {i+1} из {count}'
+        if i == highlight:
+            title += ' · 💎 Самое ценное взятие'
+        add(keys[i], title, question_card(q), *nav)
+
+    if count:
+        links.append(('Листать спасения' if count > 1 else 'Открыть спасение', keys[0]))
+    if best and highlight is None:
+        add('hit', '💎 Самое ценное взятие', question_card(best), ('Назад', 'rare'))
+    if best and highlight != 0:
+        links.append(('💎 Самое ценное', 'hit'))
+    add('rare', '🏺 Спасения от гроба', summary, *links)
+
+
 def add_list(add, parent, key, title, score, items):
     """Open tied results in the same message and return to the original step."""
     for start in range(0, len(items), 6):
@@ -162,16 +195,7 @@ def build_pages(me, players, rounds):
         '\n'.join(f'{MONTHS[m-1]} — {rate(sum(v), len(v))}' for m, v in sorted(p.months.items()))
         or 'Проверенных ответов пока нет.', ('Назад', 'form'))
 
-    rare = f'⚰️ Кол-во спасений от гроба — <b>{p.rescues}</b>'
-    hits = [q for q in confirmed if q.results.get(me)]
-    links = []
-    if hits:
-        q = min(hits, key=lambda q: (Fraction(q.taken, len(q.results)), -len(q.results)))
-        rare += (f'\n\n💎 Самое ценное взятие — {q.day:%d.%m}. '
-                 f'Справились {q.taken} из {len(q.results)} игроков.')
-        add('hit', '💎 Самое ценное взятие', question_card(q), ('Назад', 'rare'))
-        links.append(('Вспомнить вопрос', 'hit'))
-    add('rare', '🏺 Спасения от гроба', rare, *links)
+    add_rescues(add, [q for q in confirmed if q.results.get(me)])
     add('friends', '🤝 С кем ты на одной волне', friends(rounds, me, stats, names))
 
     tastes = (f'👍 Лайков — {rate(p.likes, p.ratings)}\n'
