@@ -42,16 +42,39 @@ def question_card(q):
             f'<tg-spoiler>{safe(q.solution.split("Комментарий:")[0], 500)}</tg-spoiler>')
 
 
-def sources(rounds, me, attr, labels):
-    lines = []
-    for label, choice in zip(labels, preferences(rounds, me, attr)):
-        if not choice:
-            lines.append(f'{label} — пока не определён')
-            continue
-        names, (ratio, n) = choice
-        more = f' и ещё {len(names) - 1}' if len(names) > 1 else ''
-        lines.append(f'{label}\n<b>{safe(names[0], 100)}{more}</b> · {int(ratio * n)} из {n}')
-    return '\n\n'.join(lines)
+def add_list(add, parent, key, title, score, items):
+    """Open tied results in the same message and return to the original step."""
+    for start in range(0, len(items), 6):
+        links = [('Свернуть ▴', parent)]
+        if start:
+            links.insert(0, ('←', f'{key}{start-6}'))
+        if start + 6 < len(items):
+            links.append(('→', f'{key}{start+6}'))
+        lines = [f'{i}. {item}' for i, item in enumerate(items[start:start+6], start+1)]
+        add(f'{key}{start}', title, score + '\n\n' + '\n'.join(lines), *links)
+    return f'{key}0'
+
+
+def add_sources(add, rounds, me):
+    lines, links = [], []
+    for attr, singular, plural in [('authors', 'автор', 'авторы'), ('tournaments', 'турнир', 'турниры')]:
+        for i, choice in enumerate(preferences(rounds, me, attr)):
+            if not choice:
+                continue
+            icon, votes = ('👎', 'Дизлайки') if i else ('👍', 'Лайки')
+            names, (ratio, n) = choice
+            score = f'{votes} — {int(ratio * n)} из {n}'
+            if len(names) == 1:
+                label = 'Нелюбимый' if i else 'Любимый'
+                lines.append(f'{icon} {label} {singular}\n<b>{safe(names[0], 150)}</b> · {score}')
+            else:
+                label = 'Нелюбимые' if i else 'Любимые'
+                title = f'{icon} {label} {plural} ({len(names)})'
+                score += ' у каждого'
+                lines.append(f'<b>{title}</b>\n{score}')
+                target = add_list(add, 'sources', f'{attr}{i}', title, score, [safe(name, 240) for name in names])
+                links.append((f'{icon} {plural.capitalize()} ({len(names)}) ▾', target))
+    add('sources', '✍️ Авторы и турниры', '\n\n'.join(lines) or 'Пока нет фаворитов.', *links)
 
 
 def friends(rounds, me, stats, names):
@@ -73,16 +96,21 @@ def friends(rounds, me, stats, names):
     return '\n\n'.join(lines)
 
 
-def awards_text(awards, names):
-    lines = []
-    for award in awards:
+def add_awards(add, key, title, awards, names, intro=''):
+    lines, links = [], []
+    for i, award in enumerate(awards):
         if not award.winners:
             continue
-        who = ', '.join(names[uid] for uid in award.winners[:3])
-        if len(award.winners) > 3:
-            who += f' и ещё {len(award.winners) - 3}'
-        lines.append(f'<b>{award.title}</b>\n{who} · {award.score}\n<i>{award.rule}</i>')
-    return '\n\n'.join(lines) or 'Пока недостаточно данных для наград.'
+        winners = [names[uid] for uid in award.winners]
+        score = f'{award.label} — {award.score}'
+        if len(winners) > 3:
+            target = add_list(add, key, f'{key}{i}', award.title, score, winners)
+            links.append((f'{award.title.split()[0]} Все ({len(winners)}) ▾', target))
+            who = f'Победителей — {len(winners)}'
+        else:
+            who = ', '.join(winners)
+        lines.append(f'<b>{award.title}</b>\n{who} · {score}')
+    add(key, title, intro + ('\n\n'.join(lines) or 'Пока нет наград.'), *links)
 
 
 def build_pages(me, players, rounds):
@@ -124,17 +152,15 @@ def build_pages(me, players, rounds):
     form = f'🔥 Лучшая серия взятий подряд — <b>{p.streak}</b>\n\n'
     if best:
         scores = p.months[best]
-        form += (f'Лучший месяц — <b>{MONTHS[best-1].lower()}</b>. Взято {rate(sum(scores), len(scores))}.'
-                 '\n\n<i>Сравниваем точность за месяцы с пятью и более проверенными ответами.</i>')
+        form += f'Лучший месяц — <b>{MONTHS[best-1].lower()}</b>. Взято {rate(sum(scores), len(scores))}.'
     else:
-        form += 'Для выбора лучшего месяца нужно хотя бы пять проверенных ответов за месяц.'
+        form += 'Лучший месяц пока не определён.'
     add('form', '📈 На пике формы', form, ('📅 По месяцам', 'months'))
     add('months', '📅 Взято среди проверенных',
         '\n'.join(f'{MONTHS[m-1]} — {rate(sum(v), len(v))}' for m, v in sorted(p.months.items()))
         or 'Проверенных ответов пока нет.', ('Назад', 'form'))
 
-    rare = (f'⚰️ Кол-во спасений от гроба — <b>{p.rescues}</b>\n'
-            'Спасение засчитывается, когда только ты даёшь правильный ответ.')
+    rare = f'⚰️ Кол-во спасений от гроба — <b>{p.rescues}</b>'
     hits = [q for q in confirmed if q.results.get(me)]
     links = []
     if hits:
@@ -143,7 +169,7 @@ def build_pages(me, players, rounds):
                  f'Справились {q.taken} из {len(q.results)} игроков.')
         add('hit', '💎 Самое ценное взятие', question_card(q), ('Назад', 'rare'))
         links.append(('Вспомнить вопрос', 'hit'))
-    add('rare', '🏺 Спасения от гроба', rare + '\n\n<i>От 5 игроков, все ответы проверены.</i>', *links)
+    add('rare', '🏺 Спасения от гроба', rare, *links)
     add('friends', '🤝 С кем ты на одной волне', friends(rounds, me, stats, names))
 
     tastes = (f'👍 Лайков — {rate(p.likes, p.ratings)}\n'
@@ -161,17 +187,12 @@ def build_pages(me, players, rounds):
         add('odd', '🦄 Твой самый спорный лайк', question_card(q), ('Назад', 'likes'))
         links.append(('Что за вопрос?', 'odd'))
     add('likes', '💬 Как ты оценивал вопросы', tastes, *links)
-    authors = sources(rounds, me, 'authors', ('👍 Любимый автор', '👎 Нелюбимый автор'))
-    tournaments = sources(rounds, me, 'tournaments', ('👍 Любимый турнир', '👎 Нелюбимый турнир'))
-    add('sources', '✍️ Авторы и турниры', f'{authors}\n\n{tournaments}\n\n'
-        '<i>Сравниваем доли лайков и дизлайков по вопросам с известным источником. '
-        'Нужно хотя бы две оценки и больше половины голосов за один вариант.</i>')
+    add_sources(add, rounds, me)
 
     mine = [award.title for award in awards if me in award.winners]
     intro = 'Твои награды\n' + '\n'.join(mine) + '\n\n' if mine else ''
-    add('prizes', '🏆 Номинации года', intro + awards_text(awards[:4], names))
-    add('critics', '🎭 Награды за вкусы', awards_text(awards[4:], names) +
-        '\n\n<i>Для каждой номинации берём от 10 оценок в её категории.</i>')
+    add_awards(add, 'prizes', '🏆 Номинации года', awards[:4], names, intro)
+    add_awards(add, 'critics', '🎭 Награды за вкусы', awards[4:], names)
 
     total = sum(v.answered for v in stats.values())
     graded = sum(v.graded for v in stats.values())
@@ -180,7 +201,6 @@ def build_pages(me, players, rounds):
         f'Игроков — {len(players)}\nТурниров бота — {len({q.competition_id for q in rounds})}\n'
         f'Вопросов — {len(rounds)}\nОтветов без дублей — {total}\n'
         f'Взято среди проверенных — {rate(correct, graded)}\nБез оценки — {total-graded}\n\n'
-        f'Из {len(confirmed)} вопросов с полной проверкой и хотя бы пятью игроками\n'
         f'⚰️ Никто не взял — {sum(q.taken == 0 for q in confirmed)}\n'
         f'🏺 Спасли от гроба — {sum(q.taken == 1 for q in confirmed)}\n'
         f'🎉 Взяли все — {sum(q.taken == len(q.results) for q in confirmed)}')
@@ -216,7 +236,9 @@ def render_page(year, pages, key):
     if key not in pages:
         key = 'start'
     title, content, links = pages[key]
-    rows = [[button(label, target) for label, target in links]] if links else []
+    width = 2 if key in STEPS else 3
+    rows = [[button(label, target) for label, target in links[i:i+width]]
+            for i in range(0, len(links), width)]
     caption = str(year)
     if key in STEPS:
         i = STEPS.index(key)

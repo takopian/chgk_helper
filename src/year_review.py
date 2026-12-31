@@ -126,7 +126,7 @@ def preferences(rounds, uid, attr):
 @dataclass
 class Award:
     title: str
-    rule: str
+    label: str
     winners: list[int]
     score: str
 
@@ -134,26 +134,25 @@ class Award:
 def nominations(stats):
     awards = []
 
-    def award(title, rule, metric):
+    def award(title, label, metric):
         values = {uid: value for uid, p in stats.items() if (value := metric(p))}
         best = max(values.values(), default=None)
         winners = [uid for uid, score in values.items() if score == best]
         score = percent(best) if isinstance(best, Fraction) else str(best or '')
-        awards.append(Award(title, rule, winners, score))
+        awards.append(Award(title, label, winners, score))
 
-    award('🏺 Расхититель гробниц', 'Больше всех спасений от гроба', lambda p: p.rescues)
-    award('🧀 Самый вонючий чгкшник', 'Лучшая точность от 10 проверенных ответов',
+    award('🏺 Расхититель гробниц', 'Спасений', lambda p: p.rescues)
+    award('🧀 Самый вонючий чгкшник', 'Точность',
           lambda p: p.accuracy if p.graded >= 10 else None)
-    award('🪨 Сизиф года', 'Больше всего вопросов с ответом за год', lambda p: p.answered)
-    award('🧨 Убийца гробов', 'Больше всего взятий на вопросах, с которыми справились не более 20% игроков',
-          lambda p: p.hard)
-    award('😇 Добряк', 'Самая высокая доля лайков', lambda p: share(p.likes, p.ratings) if p.ratings >= 10 else None)
-    award('😈 Душнила', 'Самая высокая доля дизлайков',
+    award('🪨 Сизиф года', 'Ответов', lambda p: p.answered)
+    award('🧨 Убийца гробов', 'Сложных взятий', lambda p: p.hard)
+    award('😇 Добряк', 'Лайки', lambda p: share(p.likes, p.ratings) if p.ratings >= 10 else None)
+    award('😈 Душнила', 'Дизлайки',
           lambda p: share(p.ratings - p.likes, p.ratings) if p.ratings >= 10 else None)
-    award('🫡 Благородный знаток', 'Чаще всех лайкает вопросы, которые не взял',
+    award('🫡 Благородный знаток', 'Лайки после промаха',
           lambda p: share(p.liked_misses, p.missed_rated) if p.missed_rated >= 10 else None)
-    award('🧂 Солевой магнат', 'Чаще всех ставит дизлайк после промаха',
+    award('🧂 Солевой магнат', 'Дизлайки после промаха',
           lambda p: share(p.missed_rated - p.liked_misses, p.missed_rated) if p.missed_rated >= 10 else None)
-    award('🦄 Нетакуся', 'Чаще всех расходится с большинством в оценках',
+    award('🦄 Нетакуся', 'Несогласие с большинством',
           lambda p: share(p.compared - p.agreed, p.compared) if p.compared >= 10 else None)
     return awards

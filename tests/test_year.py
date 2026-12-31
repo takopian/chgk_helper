@@ -90,6 +90,52 @@ class Scores(unittest.TestCase):
         self.assertNotIn('odd', pages)
         self.assertNotIn('0,0%', pages['start'][1])
 
+    def test_tied_sources_expand_and_return_to_same_step(self):
+        authors = [f'Автор {i}' for i in range(5)]
+        tours = [f'Кубок {i:02d}' for i in range(14)]
+        games = [game(votes={1: False}, authors=authors, tournaments=tours)] * 2
+        games += [game(votes={1: True}, authors=['А & Б'])] * 4
+        pages = year.build_pages(1, {1: 'Я'}, games)
+
+        def view(key):
+            text, markup = year.render_page(2026, pages, key)
+            targets = {b.text: b.callback_data.split(':')[-1] for row in markup.inline_keyboard for b in row}
+            return text, targets
+
+        overview, buttons = view('sources')
+        self.assertIn('А &amp; Б', overview)
+        self.assertIn('Лайки — 4 из 4', overview)
+        self.assertIn('Дизлайки — 2 из 2 у каждого', overview)
+        self.assertNotIn('и ещё', overview)
+        details, back = view(buttons['👎 Авторы (5) ▾'])
+        for author in authors:
+            self.assertIn(author, details)
+        self.assertEqual(back['Свернуть ▴'], 'sources')
+        first = buttons['👎 Турниры (14) ▾']
+        one, nav1 = view(first)
+        two, nav2 = view(nav1['→'])
+        three, nav3 = view(nav2['→'])
+        self.assertEqual(nav2['←'], first)
+        self.assertNotIn('→', nav3)
+        self.assertEqual(nav3['Свернуть ▴'], 'sources')
+        for tournament in tours:
+            self.assertEqual((one + two + three).count(tournament), 1)
+
+    def test_no_methodology_notes_or_hidden_winners(self):
+        players = {u: f'Игрок {u}' for u in range(5)}
+        games = [game(results={uid: True for uid in players})] * 10
+        pages = year.build_pages(0, players, games)
+        for title, body, links in pages.values():
+            self.assertNotIn('и ещё', body)
+            self.assertNotIn('<i>', body)
+            self.assertNotIn('хотя бы', body)
+        for label, target in pages['prizes'][2]:
+            self.assertIn('(5)', label)
+            for name in players.values():
+                self.assertIn(name, pages[target][1])
+            self.assertIn(('Свернуть ▴', 'prizes'), pages[target][2])
+        self.assertEqual(len(pages['prizes'][2]), 2)
+
     def test_shared_rank_and_no_spoilers(self):
         q = game(results={2: True, 3: True}, votes={2: True})
         pages = year.build_pages(1, {1: 'A', 2: 'B', 3: 'C'}, [q, game(results={1: False})])
