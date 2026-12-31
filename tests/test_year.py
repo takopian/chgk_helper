@@ -154,6 +154,25 @@ class Scores(unittest.TestCase):
         self.assertIn('3 из 3', pages['start'][1])
         self.assertEqual(pages['rank0'][1].count('1. '), 2)
         self.assertNotIn('Вопрос &lt;один&gt;', pages['favorites'][1])
+        self.assertNotIn('Ответ', pages['liked'][1])
+        self.assertNotIn('disliked', pages)
+
+    def test_last_step_questions_open_and_return(self):
+        up = game(1, results={1: True}, votes={1: True, 2: True})
+        down = game(2, results={2: False}, votes={2: False})
+        down.body = 'Другой вопрос'
+        pages = year.build_pages(1, {1: 'А', 2: 'Б'}, [up, down])
+        last, buttons = year.render_page(2026, pages, year.STEPS[-1])
+        self.assertIn('10 / 10', last)
+        self.assertEqual(len(buttons.inline_keyboard[0]), 2)
+        for button, q in zip(buttons.inline_keyboard[0], [up, down]):
+            key = button.callback_data.split(':')[-1]
+            detail, nav = year.render_page(2026, pages, key)
+            self.assertIn(year.safe(q.body), detail)
+            self.assertEqual('<tg-spoiler>' in detail, 1 in q.results)
+            back = nav.inline_keyboard[0][0]
+            self.assertEqual(back.callback_data, 'year:2026:favorites')
+            self.assertEqual(year.render_page(2026, pages, back.callback_data.split(':')[-1])[0], last)
 
 
 class YearHandler(unittest.IsolatedAsyncioTestCase):

@@ -36,10 +36,12 @@ def rate(n, total):
     return f'{n} из {total} ({percent(share(n, total))})' if total else 'пока нет данных'
 
 
-def question_card(q):
-    return (f'<b>Вопрос от {q.day:%d.%m.%Y}</b>\n{safe(q.competition)}\n\n'
-            f'{safe(q.body, 1700)}\n\nОтвет под спойлером\n'
-            f'<tg-spoiler>{safe(q.solution.split("Комментарий:")[0], 500)}</tg-spoiler>')
+def question_card(q, *, show_solution=True):
+    card = f'<b>Вопрос от {q.day:%d.%m.%Y}</b>\n{safe(q.competition)}\n\n{safe(q.body, 1700)}'
+    if show_solution:
+        solution = safe(q.solution.split('Комментарий:')[0], 500)
+        card += f'\n\nОтвет под спойлером\n<tg-spoiler>{solution}</tg-spoiler>'
+    return card
 
 
 def add_list(add, parent, key, title, score, items):
@@ -205,13 +207,17 @@ def build_pages(me, players, rounds):
         f'🏺 Спасли от гроба — {sum(q.taken == 1 for q in confirmed)}\n'
         f'🎉 Взяли все — {sum(q.taken == len(q.results) for q in confirmed)}')
 
-    lines = []
+    lines, links = [], []
     rated = [q for q in rounds if q.votes]
-    for vote, label in [(True, '👍 Больше всего лайков'), (False, '👎 Больше всего дизлайков')]:
+    for vote, key, icon, label in [(True, 'liked', '👍', 'Больше всего лайков'),
+                                   (False, 'disliked', '👎', 'Больше всего дизлайков')]:
         if any(vote in q.votes.values() for q in rated):
             q = max(rated, key=lambda q: list(q.votes.values()).count(vote))
-            lines.append(f'{label} — {list(q.votes.values()).count(vote)}\n'
+            lines.append(f'{icon} {label} — {list(q.votes.values()).count(vote)}\n'
                          f'{q.day:%d.%m} · {safe(q.body, 135) if me in q.results else safe(q.competition)}')
+            add(key, f'{icon} {label}', question_card(q, show_solution=me in q.results),
+                ('‹ Назад', 'favorites'))
+            links.append((f'{icon} Вопрос {q.day:%d.%m}', key))
     competitions = {q.competition_id: q.competition for q in rounds}
     by_comp = defaultdict(list)
     for q in rounds:
@@ -222,7 +228,7 @@ def build_pages(me, players, rounds):
         scores = by_comp[hardest]
         lines.append(f'🧩 Самый сложный турнир бота — <b>{safe(competitions[hardest])}</b>\n'
                      f'Взято {rate(sum(scores), len(scores))} среди проверенных ответов.')
-    add('favorites', '🎬 Чем запомнился год', '\n\n'.join(lines) or 'До встречи в следующей игре!')
+    add('favorites', '🎬 Чем запомнился год', '\n\n'.join(lines) or 'До встречи в следующей игре!', *links)
     return pages
 
 
