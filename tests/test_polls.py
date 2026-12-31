@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
@@ -24,6 +24,26 @@ from db.session import DATABASE_URL
 from quiz import Quiz
 from scripts.import_polls import import_legacy
 from bots import polls_bot
+
+
+class AnnouncementTests(unittest.IsolatedAsyncioTestCase):
+    async def test_fallback_only_for_upstream_failures(self):
+        response = MagicMock()
+        client = MagicMock()
+        client.get.return_value.__aenter__.return_value = response
+        games = [Quiz('Game')]
+        with patch.object(polls_bot.aiohttp, 'ClientSession') as session, \
+             patch.object(polls_bot, 'fetch_announcements', return_value=games) as direct, \
+             patch.object(polls_bot, 'close_lifejournal_session') as close:
+            session.return_value.__aenter__.return_value = client
+            response.status = 401
+            with self.assertRaises(PermissionError):
+                await polls_bot.fetch_quizzes()
+            direct.assert_not_awaited()
+            response.status = 500
+            self.assertEqual(await polls_bot.fetch_quizzes(), games)
+            direct.assert_awaited_once()
+            close.assert_awaited_once()
 
 
 class BatchTests(unittest.TestCase):

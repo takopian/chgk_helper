@@ -7,7 +7,7 @@ from bs4 import BeautifulSoup
 from datetime import datetime
 
 from quiz import Quiz
-from utils import with_locale, FORMAT, request_lifejournal
+from utils import request_lifejournal
 
 
 async def get_difficulty(link) -> str | None:
@@ -29,22 +29,27 @@ async def get_difficulty(link) -> str | None:
     return truedl
 
 
-@with_locale('ru_RU.UTF-8')
+MONTHS = "января февраля марта апреля мая июня июля августа сентября октября ноября декабря".split()
+
+
 def parse_date(date_str: str) -> datetime:
-    logging.info(date_str)
-    date_str = " ".join(date_str.split()[:-1])
-    year = datetime.now().year
-    return datetime.strptime(date_str + f" {str(year)}", FORMAT)
+    day, month_name, *_ = date_str.lower().split()
+    month = MONTHS.index(month_name) + 1
+    today = datetime.now()
+    # Weekly listings can span New Year in either direction.
+    year = today.year
+    if today.month - month > 6:
+        year += 1
+    elif month - today.month > 6:
+        year -= 1
+    return datetime(year, month, int(day))
 
 
 def parse_quizzes(html) -> list[Quiz]:
     soup = BeautifulSoup(html, 'html.parser')
-    entry_content = soup.find('div', class_='entry-content')
-    if entry_content is None:
-        raise ValueError('LiveJournal listing has no div.entry-content (unexpected page or changed markup)')
-    entry_body = entry_content.find('div', class_='entry-body')
+    entry_body = soup.select_one('.entryunit--sticky .entryunit__text, .entry-content .entry-body')
     if entry_body is None:
-        raise ValueError('LiveJournal listing has no div.entry-body (unexpected page or changed markup)')
+        raise ValueError('LiveJournal listing has no sticky entry or entry-content .entry-body')
     quizzes = []
 
     current_date = None

@@ -20,10 +20,12 @@ async def auth_middleware(request, handler):
         logger.exception('Failed to handle %s %s', request.method, request.path)
         return web.json_response({'error': 'Failed to parse game announcements; see webserver logs'}, status=500)
 
-async def parse_quizzes_endpoint(request):
+async def fetch_announcements():
     url = "https://chgk-spb.livejournal.com/"
     html = await request_lifejournal(url)
     quizzes = parse_quizzes(html)
+    if not quizzes:
+        raise ValueError('No games found in the LiveJournal announcement')
     
     # Fetch difficulties
     difficulty_tasks = [get_difficulty(quiz.url) for quiz in quizzes]
@@ -36,7 +38,11 @@ async def parse_quizzes_endpoint(request):
         else:
             quiz.difficulty = difficulty
     
-    # Convert quizzes to dict for JSON serialization
+    return quizzes
+
+
+async def parse_quizzes_endpoint(request):
+    quizzes = await fetch_announcements()
     quizzes_data = []
     for quiz in quizzes:
         quiz_dict = {

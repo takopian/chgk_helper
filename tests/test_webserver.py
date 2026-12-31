@@ -65,3 +65,16 @@ class WebserverTests(unittest.IsolatedAsyncioTestCase):
             parse_quizzes('<html><h1>Access denied</h1></html>')
         with self.assertRaisesRegex(ValueError, 'entry-body'):
             parse_quizzes('<div class="entry-content"></div>')
+
+    def test_listing_layouts_across_new_year(self):
+        body = ('<b>28 декабря (пн)</b><br><a href="/1">A</a><br><br>'
+                '<b>03 января (вс)</b><br><a href="/2">B</a>')
+        for outer, inner in [('entry-content', 'entry-body'),
+                             ('entryunit entryunit--sticky', 'entryunit__text')]:
+            html = f'<div class="{outer}"><div class="{inner}">{body}</div></div>'
+            for now in [datetime(2026, 12, 31), datetime(2027, 1, 1)]:
+                with self.subTest(layout=outer, now=now), patch('parser.datetime', wraps=datetime) as clock:
+                    clock.now.return_value = now
+                    games = parse_quizzes(html)
+                    self.assertEqual([g.date for g in games],
+                                     [datetime(2026, 12, 28), datetime(2027, 1, 3)])

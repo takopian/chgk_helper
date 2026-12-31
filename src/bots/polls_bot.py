@@ -11,6 +11,8 @@ from telegram.ext import ApplicationBuilder, CommandHandler, CallbackContext, Ca
 from sqlalchemy.exc import SQLAlchemyError
 
 from quiz import Quiz
+from bots.webserver import fetch_announcements
+from utils import close_lifejournal_session
 from db.session import async_session
 from db.poll_votes import save_poll, save_vote, game_voters
 from db.polls import chat_session, games_for_chat, save_games, register_game, registered_games, unregister_game
@@ -131,16 +133,35 @@ def poll_batches(quizzes):
         remaining = remaining[size:]
 
 
-async def create_poll(update: Update, context) -> None:
+async def fetch_quizzes():
     webserver_url = os.environ.get('WEBSERVER_URL', 'http://webserver:8000')
     api_key = os.environ.get('WEBSERVER_API_KEY')
     headers = {'X-API-Key': api_key} if api_key else {}
-    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=60)) as client:
-        async with client.get(f'{webserver_url.rstrip("/")}/parse_quizzes', headers=headers) as resp:
-            if resp.status != 200:
-                await update.message.reply_text('Failed to fetch quizzes from webserver.')
-                return
-            quizzes = [Quiz(**data) for data in await resp.json()]
+    try:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=20, sock_connect=5)) as client:
+            async with client.get(f'{webserver_url.rstrip("/")}/parse_quizzes', headers=headers) as resp:
+                if resp.status == 200:
+                    quizzes = [Quiz(**data) for data in await resp.json()]
+                    if quizzes:
+                        return quizzes
+                elif resp.status < 500:
+                    raise PermissionError(f'Quiz endpoint returned HTTP {resp.status}')
+                logging.warning('No games from webserver (HTTP %s), trying LiveJournal directly', resp.status)
+    except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
+        logging.warning('Webserver request failed, trying LiveJournal directly', exc_info=True)
+    try:
+        return await asyncio.wait_for(fetch_announcements(), timeout=25)
+    finally:
+        await close_lifejournal_session()
+
+
+async def create_poll(update: Update, context) -> None:
+    try:
+        quizzes = await fetch_quizzes()
+    except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, PermissionError):
+        logging.exception('Cannot load game announcements')
+        await update.message.reply_text('Не удалось загрузить анонс игр. Попробуйте /createpoll чуть позже.')
+        return
     chat_id = update.effective_chat.id
     async with chat_session(chat_id) as session:
         known = {game.poll_text for game in await games_for_chat(session, chat_id)}
@@ -155,7 +176,8 @@ async def create_poll(update: Update, context) -> None:
         for batch in poll_batches(new_quizzes):
             # Validate and stage before sending; a failed Telegram send rolls back.
             games = await save_games(session, chat_id, batch)
-            options = [f'{quiz.poll_text[:90]}, с-ь {quiz.difficulty}'[:100] for quiz in batch]
+            options = [f'{quiz.poll_text[:90]}, с-ь {quiz.difficulty}'[:100]
+                       if quiz.difficulty else quiz.poll_text[:100] for quiz in batch]
             if len(options) == 1:
                 options.append('Не участвую')
             message = await update.message.reply_poll(question='Господа и дамы.', options=options,

@@ -80,7 +80,7 @@ async def request_lifejournal(link: str) -> str:
     global session
     if session is None or session.closed:
         connector = aiohttp.TCPConnector(family=socket.AF_INET, limit=10)
-        timeout = aiohttp.ClientTimeout(total=30)
+        timeout = aiohttp.ClientTimeout(total=15, sock_connect=5)
         session = aiohttp.ClientSession(connector=connector, timeout=timeout)
     async with session.get(link, headers={
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
