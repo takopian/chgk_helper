@@ -9,6 +9,7 @@ from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, BotComm
 from telegram.ext import CallbackContext, ContextTypes, CommandHandler, CallbackQueryHandler, MessageHandler, filters, ApplicationBuilder, Application
 from telegram.request import HTTPXRequest
 
+from bots.year import year_command, year_callback
 from db.usage import (
     register_user,
     unregister_user,
@@ -597,6 +598,8 @@ def main():
     application.add_handler(CommandHandler('unregister_competition', user_unregister_competition))
     application.add_handler(CommandHandler('submit_answer', submit_answer))
     application.add_handler(CommandHandler('leaderboard', leaderboard))
+    application.add_handler(CommandHandler('year', year_command))
+    application.add_handler(CallbackQueryHandler(year_callback, pattern='^year:'))
     application.add_handler(CommandHandler('catch_up', catch_up))
     
     # Callback handlers for registration
