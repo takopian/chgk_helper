@@ -1,5 +1,4 @@
 """Private, one-message walkthrough of the player's year."""
-import os
 import re
 from collections import defaultdict
 from datetime import datetime
@@ -17,14 +16,11 @@ from year_review import nominations, others, partners, percent, preferences, sha
 
 MONTHS = 'Январь Февраль Март Апрель Май Июнь Июль Август Сентябрь Октябрь Ноябрь Декабрь'.split()
 STEPS = ('start', 'form', 'rare', 'friends', 'likes', 'sources', 'prizes', 'critics', 'all', 'favorites')
-PREVIEW = os.getenv('YEAR_REVIEW_PREVIEW', '1') != '0'
-ADMIN = int(os.getenv('PERMITTED_ADMIN_TG_ID', '0'))
 
 
 def can_view(update):
     chat, user = update.effective_chat, update.effective_user
-    return (chat is not None and chat.type == 'private' and user is not None and chat.id == user.id
-            and (not PREVIEW or user.id == ADMIN))
+    return chat is not None and chat.type == 'private' and user is not None and chat.id == user.id
 
 
 def safe(text, limit=64):
@@ -307,9 +303,10 @@ async def show_year(update, context, year, key):
         text, markup = render_page(year, pages, key)
     else:
         text = f'За {year} год у тебя пока нет ответов.'
-        if year == today.year:
-            text += f'\nИтоги прошлого года — /year {year-1}.'
         markup = None
+        if year == today.year:
+            markup = InlineKeyboardMarkup([[InlineKeyboardButton(
+                f'Итоги за {year-1} год', callback_data=f'year:{year-1}:start')]])
     options = dict(text=text, parse_mode='HTML', reply_markup=markup, disable_web_page_preview=True)
     if query:
         try:

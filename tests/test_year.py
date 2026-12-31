@@ -214,19 +214,26 @@ class YearHandler(unittest.IsolatedAsyncioTestCase):
         clock = patch.object(year, 'today_msk', return_value=date(2026, 12, 31))
         clock.start()
         self.addCleanup(clock.stop)
-        preview = patch.multiple(year, ADMIN=12, PREVIEW=True)
-        preview.start()
-        self.addCleanup(preview.stop)
 
-    async def test_preview_ignores_non_admin_without_sending_or_querying(self):
+    async def test_any_private_user_can_open_own_review_and_navigate(self):
         self.update.effective_user.id = self.update.effective_chat.id = 15
-        with patch.object(year, 'load_year') as load:
+        self.ctx.args = []
+        with patch.object(year, 'load_year', return_value=(1, {1: 'Я'}, [game(results={1: True})])) as load:
             await year.year_command(self.update, self.ctx)
-            self.update.message.reply_text.assert_not_awaited()
-            self.update.callback_query = AsyncMock(data='year:2026:start')
+            self.assertEqual(load.await_args.args[1:], (2026, date(2026, 12, 31), 15))
+            self.update.message.reply_text.assert_awaited_once()
+            self.update.callback_query = AsyncMock(data='year:2026:menu')
             await year.year_callback(self.update, self.ctx)
-            self.update.callback_query.edit_message_text.assert_not_awaited()
-            load.assert_not_awaited()
+            self.update.callback_query.edit_message_text.assert_awaited_once()
+
+    async def test_new_year_without_answers_links_to_previous_year(self):
+        self.ctx.args = []
+        with patch.object(year, 'today_msk', return_value=date(2027, 1, 1)), \
+                patch.object(year, 'load_year', return_value=None):
+            await year.year_command(self.update, self.ctx)
+            reply = self.update.message.reply_text.await_args.kwargs
+            self.assertIn('2027', reply['text'])
+            self.assertEqual(reply['reply_markup'].inline_keyboard[0][0].callback_data, 'year:2026:start')
 
     async def test_private_and_year_validation(self):
         with patch.object(year, 'load_year') as load:

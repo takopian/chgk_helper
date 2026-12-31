@@ -55,6 +55,9 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 5️⃣ **Посмотреть рейтинг** — `/leaderboard`
    Увидите список участников с наибольшим количеством правильных ответов
 
+6️⃣ **Итоги года** — `/year`
+   Личные рекорды, номинации и общие итоги. Можно указать год, например `/year 2026`.
+
 **Хороших вам раскрутов!** """
     
     await update.message.reply_text(guideline, parse_mode='Markdown')
@@ -486,6 +489,7 @@ async def post_init(application: Application) -> None:
         BotCommand("unregister_competition", "Отменить регистрацию с турнира."),
         BotCommand("submit_answer", "Ответить на вопрос дня."),
         BotCommand("leaderboard", "Показать рейтинг участников по правильным ответам."),
+        BotCommand("year", "Посмотреть свои итоги года."),
         BotCommand("catch_up", "Ответить на пропущенные вопросы."),
     ])
     
