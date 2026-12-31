@@ -25,7 +25,7 @@ class Scores(unittest.TestCase):
         shared = game(results={**solo.results, 6: True})
         rounds = [solo, pending, game(), small, shared, game(results={1: None})]
         p = summarize(rounds, 1)
-        self.assertEqual((p.rescues, p.hard, p.streak), (1, 1, 2))
+        self.assertEqual((p.rescues, p.streak), (1, 2))
         self.assertEqual((p.answered, p.graded, p.correct), (5, 4, 4))
         self.assertIsNone(p.best_month)
         self.assertEqual(summarize([solo] * 5, 1).best_month, 1)
@@ -58,7 +58,16 @@ class Scores(unittest.TestCase):
     def test_awards_for_feedback(self):
         games = [game(results={1: False, 2: False}, votes={1: True, 2: False, 3: False, 4: False})] * 10
         awards = nominations({u: summarize(games, u) for u in (1, 2)})
-        self.assertEqual([a.winners for a in awards[4:]], [[1], [2], [1], [2], [1]])
+        self.assertEqual([a.winners for a in awards[3:]], [[1], [2], [1], [2], [1]])
+
+    def test_accuracy_shows_actual_counts_without_eligibility_notes(self):
+        games = [game(results={1: True})] * 67 + [game(results={1: False})] * 45
+        games.append(game(results={1: None, 2: True}))
+        pages = year.build_pages(1, {1: 'А', 2: 'Б'}, games)
+        self.assertIn('А · Точность — 59,8% (67 из 112)', pages['prizes'][1])
+        self.assertNotIn('от 10', pages['prizes'][1])
+        self.assertNotIn('Убийца гробов', pages['prizes'][1])
+        self.assertIn('Добряк', year.build_pages(1, {1: 'А'}, [game(votes={1: True})]*10)['critics'][1])
 
     def test_pages_escaped_and_navigable(self):
         players = {u: '<мне&>' for u in range(1, 25)}

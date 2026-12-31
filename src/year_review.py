@@ -26,7 +26,6 @@ class Player:
     correct: int = 0
     streak: int = 0
     rescues: int = 0
-    hard: int = 0
     likes: int = 0
     ratings: int = 0
     missed_rated: int = 0
@@ -60,9 +59,8 @@ def summarize(rounds: list[Round], uid: int) -> Player:
             p.months[q.day.month].append(v)
         run = run + 1 if v else 0
         p.streak = max(run, p.streak)
-        if v and q.confirmed:
-            p.rescues += q.taken == 1
-            p.hard += 5 * q.taken <= len(q.results)
+        if v and q.confirmed and q.taken == 1:
+            p.rescues += 1
 
         if uid not in q.votes:
             continue
@@ -134,18 +132,22 @@ class Award:
 def nominations(stats):
     awards = []
 
-    def award(title, label, metric):
+    def award(title, label, metric, *, counts=None):
         values = {uid: value for uid, p in stats.items() if (value := metric(p))}
         best = max(values.values(), default=None)
         winners = [uid for uid, score in values.items() if score == best]
         score = percent(best) if isinstance(best, Fraction) else str(best or '')
+        if counts and winners:
+            totals = {counts(stats[uid]) for uid in winners}
+            if len(totals) == 1:
+                taken, graded = totals.pop()
+                score += f' ({taken} из {graded})'
         awards.append(Award(title, label, winners, score))
 
     award('🏺 Расхититель гробниц', 'Спасений', lambda p: p.rescues)
     award('🧀 Самый вонючий чгкшник', 'Точность',
-          lambda p: p.accuracy if p.graded >= 10 else None)
+          lambda p: p.accuracy if p.graded >= 10 else None, counts=lambda p: (p.correct, p.graded))
     award('🪨 Сизиф года', 'Ответов', lambda p: p.answered)
-    award('🧨 Убийца гробов', 'Сложных взятий', lambda p: p.hard)
     award('😇 Добряк', 'Лайки', lambda p: share(p.likes, p.ratings) if p.ratings >= 10 else None)
     award('😈 Душнила', 'Дизлайки',
           lambda p: share(p.ratings - p.likes, p.ratings) if p.ratings >= 10 else None)

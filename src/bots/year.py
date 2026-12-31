@@ -191,8 +191,8 @@ def build_pages(me, players, rounds):
 
     mine = [award.title for award in awards if me in award.winners]
     intro = 'Твои награды\n' + '\n'.join(mine) + '\n\n' if mine else ''
-    add_awards(add, 'prizes', '🏆 Номинации года', awards[:4], names, intro)
-    add_awards(add, 'critics', '🎭 Награды за вкусы', awards[4:], names)
+    add_awards(add, 'prizes', '🏆 Номинации года', awards[:3], names, intro)
+    add_awards(add, 'critics', '🎭 Награды за вкусы', awards[3:], names)
 
     total = sum(v.answered for v in stats.values())
     graded = sum(v.graded for v in stats.values())
