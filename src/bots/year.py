@@ -200,7 +200,7 @@ def build_pages(me, players, rounds):
     add('all', '🌍 Как сыграли все',
         f'Игроков — {len(players)}\nТурниров бота — {len({q.competition_id for q in rounds})}\n'
         f'Вопросов — {len(rounds)}\nОтветов без дублей — {total}\n'
-        f'Взято среди проверенных — {rate(correct, graded)}\nБез оценки — {total-graded}\n\n'
+        f'Взято среди проверенных — {rate(correct, graded)}\n\n'
         f'⚰️ Никто не взял — {sum(q.taken == 0 for q in confirmed)}\n'
         f'🏺 Спасли от гроба — {sum(q.taken == 1 for q in confirmed)}\n'
         f'🎉 Взяли все — {sum(q.taken == len(q.results) for q in confirmed)}')

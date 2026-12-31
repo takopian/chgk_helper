@@ -97,6 +97,7 @@ class Scores(unittest.TestCase):
     def test_no_grades_and_no_feedback(self):
         pages = year.build_pages(1, {1: 'Я'}, [game(results={1: None})])
         self.assertIn('Без оценки — 1', pages['start'][1])
+        self.assertNotIn('Без оценки', pages['all'][1])
         self.assertNotIn('hit', pages)
         self.assertNotIn('odd', pages)
         self.assertNotIn('0,0%', pages['start'][1])
