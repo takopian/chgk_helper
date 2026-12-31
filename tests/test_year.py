@@ -52,6 +52,8 @@ class Scores(unittest.TestCase):
         awards = nominations(stats)
         self.assertEqual(awards[1].winners, [3])
         self.assertEqual(awards[2].winners, [3, 4])
+        self.assertIn('Рабочий класс', awards[2].title)
+        self.assertEqual(awards[2].label, 'Больше всего ответов на вопросы')
         self.assertFalse(awards[0].winners)
         self.assertEqual(stats[3].accuracy, Fraction(7, 13))
 

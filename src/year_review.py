@@ -147,7 +147,7 @@ def nominations(stats):
     award('🏺 Расхититель гробниц', 'Спасений', lambda p: p.rescues)
     award('🧀 Самый вонючий чгкшник', 'Точность',
           lambda p: p.accuracy if p.graded >= 10 else None, counts=lambda p: (p.correct, p.graded))
-    award('🪨 Сизиф года', 'Ответов', lambda p: p.answered)
+    award('🛠️ Рабочий класс', 'Больше всего ответов на вопросы', lambda p: p.answered)
     award('😇 Добряк', 'Лайки', lambda p: share(p.likes, p.ratings) if p.ratings >= 10 else None)
     award('😈 Душнила', 'Дизлайки',
           lambda p: share(p.ratings - p.likes, p.ratings) if p.ratings >= 10 else None)
